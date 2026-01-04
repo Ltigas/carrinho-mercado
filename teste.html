@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Leitor de Código</title>
+
+<script src="https://unpkg.com/quagga@0.12.1/dist/quagga.min.js"></script>
+<script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+
+<style>
+body { font-family: Arial; text-align: center; }
+#scanner { width: 100%; max-width: 400px; margin: auto; }
+button { padding: 10px 20px; font-size: 16px; }
+</style>
+</head>
+
+<body>
+
+<h2>Leitor de Código de Barras</h2>
+<div id="scanner"></div>
+
+<button onclick="iniciarScanner()">Ler Produto</button>
+
+<h3 id="produto"></h3>
+<h2>Total: R$ <span id="total">0.00</span></h2>
+
+<script>
+/* 🔵 CONFIG SUPABASE */
+const supabaseUrl = "https://bkqzlbxpsqlcdvtrvsbq.supabase.co";
+const supabaseKey = "sb_publishable_U0JmhUetK_6mMXIQE1PEIA_OMyidkiW";
+const supabase = supabase.createClient(supabaseUrl, supabaseKey);
+
+let total = 0;
+
+function iniciarScanner() {
+  Quagga.init({
+    inputStream: {
+      type: "LiveStream",
+      target: document.querySelector('#scanner'),
+      constraints: { facingMode: "environment" }
+    },
+    decoder: { readers: ["ean_reader", "ean_13_reader"] }
+  }, err => {
+    if (!err) Quagga.start();
+  });
+
+  Quagga.onDetected(data => {
+    Quagga.stop();
+    buscarProduto(data.codeResult.code);
+  });
+}
+
+async function buscarProduto(codigo) {
+  const { data, error } = await supabase
+    .from("produtos")
+    .select("*")
+    .eq("codigo", codigo)
+    .limit(1);
+
+  if (data && data.length > 0) {
+    const produto = data[0];
+    total += Number(produto.preco);
+
+    document.getElementById("produto").innerText =
+      `${produto.nome} - R$ ${Number(produto.preco).toFixed(2)}`;
+
+    document.getElementById("total").innerText =
+      total.toFixed(2);
+  } else {
+    document.getElementById("produto").innerText =
+      "Produto não encontrado";
+  }
+}
+</script>
+
+</body>
+</html>
